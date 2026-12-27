@@ -4,7 +4,7 @@
  * Order of operations, which is the part a hand-rolled mental model usually
  * gets wrong:
  *
- *   dstnat (prerouting) → ROUTING DECISION → filter (input | forward) →
+ *   mangle (prerouting) → dstnat → ROUTING DECISION → filter (input | forward) →
  *   srcnat (postrouting)
  *
  * dstnat happens BEFORE routing, so a port-forwarded packet is routed to its
@@ -69,7 +69,6 @@ function applyNat(
   chain: "dstnat" | "srcnat",
   result: TraceResult,
 ): void {
-  const rules = model.nat.filter((r) => r.chain === chain && !r.disabled);
   const traversal = traverseChain(model, model.nat, chain, packet, "nat");
 
   // Reuse the filter traversal for MATCHING, then apply the rewrite of whichever
@@ -154,7 +153,6 @@ function applyNat(
     line: decided.line,
     detail: "this NAT action's rewrite is not modelled",
   });
-  void rules;
 }
 
 /**
@@ -191,7 +189,9 @@ function applyMangleRoutingMark(
       });
       continue;
     }
-    if (rule.action.toLowerCase() !== "mark-routing") continue;
+    const action = rule.action.toLowerCase();
+    if (action === "accept") break;
+    if (action !== "mark-routing") continue;
 
     const mark = rule.fields["new-routing-mark"];
     if (!mark) continue;
@@ -252,14 +252,14 @@ export function tracePacket(input: TraceInput): TraceResult {
     });
   }
 
-  // 1. dstnat, BEFORE the routing decision.
+  // 1. Mangle prerouting sees the original destination, before DNAT.
+  const table = applyMangleRoutingMark(model, packet, result);
+
+  // 2. dstnat, BEFORE the routing decision.
   applyNat(model, packet, "dstnat", result);
   // Record it, so a `connection-nat-state=dstnat` matcher downstream is a fact
   // rather than an unknown.
   packet.dstnatApplied = result.nat.some((n) => n.stage === "dstnat");
-
-  // 2. mangle prerouting: a routing mark selects an alternate table.
-  const table = applyMangleRoutingMark(model, packet, result);
 
   // 3. The routing decision.
   const routedToSelf = packet.dstAddress === "(router)" || isLocalAddress(model, packet.dstAddress);

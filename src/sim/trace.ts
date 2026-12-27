@@ -69,7 +69,6 @@ function applyNat(
   chain: "dstnat" | "srcnat",
   result: TraceResult,
 ): void {
-  const rules = model.nat.filter((r) => r.chain === chain && !r.disabled);
   const traversal = traverseChain(model, model.nat, chain, packet, "nat");
 
   // Reuse the filter traversal for MATCHING, then apply the rewrite of whichever
@@ -154,7 +153,6 @@ function applyNat(
     line: decided.line,
     detail: "this NAT action's rewrite is not modelled",
   });
-  void rules;
 }
 
 /**
@@ -439,7 +437,15 @@ export function diffTraces(
   for (let i = 0; i < limit; i++) {
     const a = before.steps[i];
     const b = after.steps[i];
-    if (a.chain !== b.chain || a.index !== b.index || a.action !== b.action) {
+    const natNote = (r: TraceResult, s: TraversalStep) =>
+      r.nat.find((n) => n.stage === s.chain && n.rule === s.index && n.line === s.line)?.note;
+    if (
+      a.chain !== b.chain ||
+      a.index !== b.index ||
+      a.action !== b.action ||
+      a.note !== b.note ||
+      natNote(before, a) !== natNote(after, b)
+    ) {
       divergedAt = i;
       break;
     }

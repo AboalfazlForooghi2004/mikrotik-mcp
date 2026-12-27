@@ -401,7 +401,7 @@ export function traverseChain(
       // A jump loop. RouterOS rejects most of these at config time, but a model
       // must not hang on one.
       unmodelled.push({
-        section: "/ip/firewall/filter",
+        section,
         what: "jump depth",
         line: 0,
         detail: `chain '${name}' nests more than 16 deep — possible jump loop`,
@@ -410,7 +410,15 @@ export function traverseChain(
     }
 
     for (const rule of rules.filter((r) => r.chain === name)) {
-      if (budget-- <= 0) return { verdict: "unknown" };
+      if (budget-- <= 0) {
+        unmodelled.push({
+          section,
+          what: "traversal limit",
+          line: rule.line,
+          detail: `chain '${name}' exceeded the ${MAX_STEPS}-rule traversal budget`,
+        });
+        return { verdict: "unknown" };
+      }
       if (rule.disabled) continue;
 
       const { result, why } = ruleMatches(model, rule, packet);

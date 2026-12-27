@@ -69,13 +69,16 @@ function applyNat(
   chain: "dstnat" | "srcnat",
   result: TraceResult,
 ): void {
-  const rules = model.nat.filter((r) => r.chain === chain && !r.disabled);
   const traversal = traverseChain(model, model.nat, chain, packet, "nat");
 
   // Reuse the filter traversal for MATCHING, then apply the rewrite of whichever
   // rule it stopped on — the matching semantics are identical, and duplicating
   // them would be two implementations to keep in step.
   result.unmodelled.push(...traversal.unmodelled);
+  if (traversal.verdict === "unknown") {
+    result.steps.push(...traversal.steps);
+    return;
+  }
   const decided = traversal.decidedBy;
   if (!decided) return;
 
@@ -154,7 +157,6 @@ function applyNat(
     line: decided.line,
     detail: "this NAT action's rewrite is not modelled",
   });
-  void rules;
 }
 
 /**

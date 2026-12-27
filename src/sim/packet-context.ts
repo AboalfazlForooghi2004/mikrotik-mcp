@@ -13,7 +13,7 @@ export function packetContext(text: string, p: SimPacket) {
   const active = (path: string) =>
     recordsOf(parsed, path).filter((r) => !["yes", "true"].includes(r.fields.disabled));
   const rawRules = active(`${base}/firewall/raw`);
-  const raw = traverseChain(model, rulesOf(rawRules, []), "prerouting", p);
+  const raw = traverseChain(model, rulesOf(rawRules, []), "prerouting", p, "raw");
   const steps = raw.steps.map(({ line, action, index, chain }) => ({ line, action, index, chain }));
   const matches = (ip: string, range: string) => {
     const bounds = addressInterval(range, family);

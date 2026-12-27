@@ -69,7 +69,6 @@ function applyNat(
   chain: "dstnat" | "srcnat",
   result: TraceResult,
 ): void {
-  const rules = model.nat.filter((r) => r.chain === chain && !r.disabled);
   const traversal = traverseChain(model, model.nat, chain, packet, "nat");
 
   // Reuse the filter traversal for MATCHING, then apply the rewrite of whichever
@@ -154,7 +153,6 @@ function applyNat(
     line: decided.line,
     detail: "this NAT action's rewrite is not modelled",
   });
-  void rules;
 }
 
 /**
@@ -250,6 +248,18 @@ export function tracePacket(input: TraceInput): TraceResult {
       line: 0,
       detail: `not an interface this export knows about (${model.interfaces.join(", ")})`,
     });
+  }
+
+  // RAW prerouting precedes connection tracking, mangle, NAT and routing.
+  if (model.raw?.length) {
+    const raw = traverseChain(model, model.raw, "prerouting", packet, "raw");
+    result.steps.push(...raw.steps.map((s) => ({ ...s, chain: `raw:${s.chain}` })));
+    result.unmodelled.push(...raw.unmodelled);
+    if (raw.verdict !== "accept") {
+      result.verdict = raw.verdict;
+      result.summary = `${raw.verdict.toUpperCase()} — RAW prerouting`;
+      return finish(result);
+    }
   }
 
   // 1. dstnat, BEFORE the routing decision.

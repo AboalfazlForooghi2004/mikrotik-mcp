@@ -101,6 +101,7 @@ export interface SimModel {
   filter: FirewallRule[];
   nat: FirewallRule[];
   mangle: FirewallRule[];
+  raw?: FirewallRule[];
   unmodelled: Unmodelled[];
   /** Lines the export parser itself could not read. */
   unparsedLines: number;
@@ -387,17 +388,18 @@ export function buildModel(exportText: string, firewallFamily: 4 | 6 = 4): SimMo
   const nat = rulesOf(recordsOf(config, `${firewall}/nat`), unmodelled);
   const mangle = rulesOf(recordsOf(config, `${firewall}/mangle`), unmodelled);
 
-  // The raw table is explicitly out of scope, and it runs BEFORE everything the
-  // simulator models — so its presence has to be visible, not merely absent.
+  // Retain coverage metadata for RAW rules, and evaluate them on packet paths.
   for (const record of recordsOf(config, `${firewall}/raw`)) {
     if (record.op !== "add") continue;
     unmodelled.push({
       section: record.section,
       what: "raw table rule",
       line: record.line,
-      detail: "the raw table runs before connection tracking and is not modelled",
+      detail: "RAW runs before connection tracking; only supported matchers/actions are modelled",
     });
   }
+
+  const raw = rulesOf(recordsOf(config, `${firewall}/raw`), []);
 
   return {
     interfaces: [...interfaces].sort(),
@@ -409,6 +411,7 @@ export function buildModel(exportText: string, firewallFamily: 4 | 6 = 4): SimMo
     filter,
     nat,
     mangle,
+    raw,
     unmodelled,
     unparsedLines: config.unparsed.length,
   };

@@ -310,7 +310,7 @@ export function ruleMatches(
 }
 
 /** Which table a chain belongs to — its actions mean different things. */
-export type TableKind = "filter" | "nat" | "mangle";
+export type TableKind = "filter" | "nat" | "mangle" | "raw";
 
 /** Terminal actions in the FILTER table — traversal stops when one matches. */
 const TERMINAL: Record<string, Verdict> = {
@@ -356,6 +356,7 @@ const MANGLE_TERMINAL: Record<string, Verdict> = {
 };
 
 function terminalFor(kind: TableKind): Record<string, Verdict> {
+  if (kind === "raw") return { accept: "accept", drop: "drop" };
   if (kind === "nat") return NAT_TERMINAL;
   if (kind === "mangle") return MANGLE_TERMINAL;
   return TERMINAL;

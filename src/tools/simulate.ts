@@ -137,7 +137,7 @@ function coverage(model: SimModel): string {
 }
 
 const SCOPE_NOTE =
-  " Models IPv4 filter/NAT/routing only: no raw table, no queues, no layer7, no IPv6, and no live " +
+  " Models IPv4 RAW prerouting (supported rules), filter, NAT and routing: no queues, no layer7, no IPv6, and no live " +
   "connection tracking (`connection_state` is declared by you, not inferred). Anything on the " +
   "path that is out of scope downgrades the verdict to UNKNOWN rather than guessing.";
 
@@ -253,6 +253,8 @@ export const simulateTools: ToolModule = [
       if (raw !== "accept")
         return `${raw.toUpperCase()} — RAW prerouting or incomplete export\n${evidence}`;
       model.unmodelled = model.unmodelled.filter((r) => r.section !== "/ip/firewall/raw");
+      // RAW has already been evaluated above.
+      model.raw = [];
       const result = tracePacket({ model, packet });
       return (
         `SIMULATION — ${loaded.source}\n` +
